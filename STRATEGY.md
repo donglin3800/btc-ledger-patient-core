@@ -29,11 +29,18 @@ The conclusion is to trade rarely: take the position once, then guard it.
 
 1. **Warmup.** Wait 32 candles (8 hours) per asset, building a fast EMA
    (span 6) and a slow EMA (span 20) of the close. No trade before that.
-2. **Core entry.** Once per asset, after the warmup, buy 33% of total
-   holdings -- a third in each asset, 99% invested in total -- unless the
-   asset's 12-candle return is already below -1%, i.e. it is falling hard.
-   A flat or rising asset is bought; the entry is not timed any finer than
-   that, because finer timing on this data is noise.
+2. **Core entry.** After the warmup, buy 33% of total holdings -- a
+   third in each asset, 99% invested in total -- unless the asset's
+   12-candle return is already below -1%, i.e. it is falling hard. A
+   skipped entry is retried on every later step until the fall eases: the
+   first version latched the entry as "tried" on a falling step and then
+   could never enter at all (re-entry needs a prior sale), which would
+   strand the bot in cash for the whole window if the warmup ended in a
+   dip. A flat or rising asset is bought; the entry is not timed any finer
+   than that, because finer timing on this data is noise. Verified on a
+   synthetic window that dips 3% into step 32 and then rallies: the bot
+   enters all three assets once the fall eases, where the one-shot
+   version would have made no trade at all.
 3. **Guarded exit.** After entry, sell 100% of the position only if the
    close falls 5% below the best close since entry (trailing stop) or 4%
    below the entry close (hard stop). Nothing else sells: EMA crossings

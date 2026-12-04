@@ -5,7 +5,9 @@
 # fill one candle late, so the bot trades rarely and sizes once. It waits
 # 32 candles (8 hours) to learn each asset's trend, then takes a diversified
 # core position -- a third of total holdings in each of ETH, SOL and RAY --
-# unless that asset is already falling hard. After that it does nothing
+# unless that asset is already falling hard, in which case the entry is
+# retried on every later step until the fall eases (a skipped entry must
+# not strand the bot in cash for the whole window). After that it does
 # except guard the position: it sells an asset only if the price falls 5%
 # below the best close since entry, or 4% below its entry close, and it only
 # buys back after a genuine recovery (fast trend above slow trend and a
@@ -155,12 +157,16 @@ def decide(step, candle, books):
     if step >= LAST_ENTRY_STEP or step - book.last_sale_step < REENTRY_COOLDOWN:
         return HOLD
 
-    # The core entry: once, after the warmup, unless the asset is already
-    # falling hard over the lookback. Skipping a falling core is the only
-    # gate; a flat or rising asset is bought.
+    # The core entry: after the warmup, unless the asset is already
+    # falling hard over the lookback. A skipped entry is retried on every
+    # later step until the fall eases: the one-shot version latched the
+    # entry as "tried" on a falling step and then could never enter at all
+    # (re-entry needs a prior sale), which would strand the bot in cash
+    # for the whole window if the warmup ended in a dip. A flat or rising
+    # asset is bought at once.
     if not book.core_tried and len(book.closes) >= WARMUP_CANDLES:
-        book.core_tried = True
         if book.gain_over(LOOKBACK) > CORE_MAX_FALL:
+            book.core_tried = True
             return book.open_position(t, close)
         return HOLD
 
